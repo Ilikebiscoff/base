@@ -1,29 +1,49 @@
 # BaseHunter (Fabric, Minecraft 26.1.2)
 
-Client-side mod. Scans chunks as they load for player-made blocks, flags dense clusters as bases, and can loop
-`/rtp` -> scan -> `/rtp` until it finds one.
+Client-side mod that searches for player bases by itself: scan, freecam pass over anything suspicious, `/rtp`, repeat.
+When a base is confirmed it saves the coordinates and logs out.
 
-## Build
-Needs JDK 25.
+## Install
+Put the jar in `mods/` with Fabric Loader 0.19.5+ and Fabric API for 26.1.2 (Java 25).
 
-    ./gradlew build
+## Keys (Controls > BaseHunter)
+- **Right Ctrl** - start / stop the search
+- **Right Shift** - menu
+- **End** - with a menu open, print its item names to chat (for `rtpClicks`)
 
-Jar: `build/libs/basehunter-1.0.0.jar`. Drop it in `mods/` with Fabric Loader 0.19.5+ and Fabric API for 26.1.2.
+## The loop
+1. Starts 5 seconds after joining a server (`Start on join`). Never by itself in singleplayer.
+2. Scans every loaded chunk. Each of the 30 checks that passes adds points to a spot.
+3. At `Suspect at` points (5) the freecam flies around it while it is scanned again.
+4. At `Confirm at` points (10) it is a base: alert, saved to `config/basehunter-finds.txt`, log out.
+   Otherwise it is dismissed and the search goes on with `/rtp`.
 
-## Use
-- **Right Shift** - config GUI. **Right Ctrl** - start/stop auto search (rebindable in Controls > BaseHunter).
-- Base ESP: orange boxes on containers, red box + label on the whole cluster, tracer line from the bottom of the screen.
-- Player ESP: cyan box, name, distance, tracer.
-- On a find: 6-note alert sound + pulsing red screen flash + chat message with coordinates.
-- Auto search: scans for `scanSeconds` after each teleport, then runs `/<rtpCommand>`, clicks the slot whose item name
-  contains `firstClick` ("Overworld"), then the one containing `secondClick` ("NA East"), waits for the teleport, repeats.
-  Menu names / command are in `config/basehunter.json`.
+A base in `basehunter-finds.txt` never triggers again.
 
-## Detection
-Weights live in `BlockInfo.java`. A cluster is a base if, within `clusterRadius` blocks, it has `minChests`
-containers (chest/trapped/barrel/ender/shulker) OR a total score >= `minScore`. Villages, bastions, ancient cities,
-mansions etc. can trigger it - raise the thresholds if you get false positives.
+## Checks
+In `Check.java`; toggle them in the menu. Three kinds of evidence count:
+- blocks world generation never places (`unnatural_blocks.txt`, made by `tools/unnatural_blocks.py`)
+- every redstone component except ores, and armour stands
+- chest clusters, light, growth and tunnels
 
-## ESP notes
-ESP is projected onto the 2D HUD (works through walls, no custom render pipeline). It assumes first person and uses
-the FOV option, so it drifts a little while sprinting / with FOV effects, and is hidden in third person.
+Redstone and armour stands also generate, so next to a village, mineshaft, trial chamber or similar they add no points.
+Blocks left behind by PvP (obsidian, ender chests, respawn anchors...) are ignored.
+
+*Unnatural light* follows light underground to a source that never generates there; *hidden light* finds no source at
+all, so the server is hiding the block. The growth checks look for areas where nearly everything is fully grown, which
+only happens where a chunk has been loaded for a long time.
+
+## ESP
+Pink: unnatural blocks. Red: redstone. White: armour stands. Yellow: underground light. Orange: chests in a suspected
+base. The nearest `maxEspBlocks` (400) are drawn.
+
+## Config
+`config/basehunter.json`, reloaded when the menu opens. For a server's teleport menu set `rtpCommand` and `rtpClicks`
+(item names to click, in order; empty if there is no menu).
+
+## Development
+    ./gradlew build                 # jar in build/libs
+    ./gradlew runClientGameTest     # real client: every check, then the full loop on a local server
+
+`BASEHUNTER_TEST=checks` or `=loop` runs one half. `=terrain` and `=structures` print what natural terrain and generated
+structures score, for tuning.

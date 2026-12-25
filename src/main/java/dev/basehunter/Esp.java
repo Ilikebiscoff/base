@@ -1,32 +1,34 @@
 package dev.basehunter;
 
+import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Screen-space ESP. Everything is projected to the 2D HUD, so it shows through walls and needs no custom
- * render pipeline. Accuracy is best in first person at the default FOV.
+ * Screen-space ESP. Everything is projected to the 2D HUD with the camera's own matrix, so it shows through walls
+ * and lines up at any FOV, in third person and in the freecam.
  */
 public final class Esp {
 	private static final int BASE_COLOR = 0xFF3030;
 	private static final int PLAYER_COLOR = 0x30D0FF;
-	private static final int CONTAINER_COLOR = 0xFFC030;
+	private static final int SUSPECT_COLOR = 0xFFE040;
 	private static final double NEAR = 0.05;
 
-	// Camera basis for the current frame.
-	private static Vec3 eye, fwd, right, up;
-	private static double tanHalfFov, aspect;
+	// Camera for the current frame.
+	private static Vec3 eye;
+	private static final Matrix4f viewProjection = new Matrix4f();
 	private static int sw, sh;
 
 	private Esp() {}
@@ -38,20 +40,31 @@ public final class Esp {
 
 		Alerts.renderFlash(g);
 		if (cfg.hudInfo) renderInfo(g, mc);
-		if (!mc.options.getCameraType().isFirstPerson()) return; // projection assumes first person
 
 		float pt = delta.getGameTimeDeltaPartialTick(true);
-		setupCamera(mc, g, pt);
+		Camera camera = mc.gameRenderer.getMainCamera();
+		eye = camera.position();
+		camera.getViewRotationProjectionMatrix(viewProjection);
+		sw = g.guiWidth();
+		sh = g.guiHeight();
+
+		for (BaseDetector.Hit h : BaseDetector.INSTANCE.espHits()) {
+			String label = switch (h.tag()) {
+				case LIGHT -> "light";
+				case HIDDEN_LIGHT -> "hidden light";
+				default -> null;
+			};
+			AABB box = h.tag() == Tag.ARMOR_STAND ? new AABB(h.pos()).expandTowards(0, 1, 0) : new AABB(h.pos());
+			drawBox(g, box, h.tag().group.color, label, false);
+		}
 
 		if (cfg.baseEsp) {
 			for (BaseDetector.Base base : BaseDetector.INSTANCE.bases) {
-				if (base.level != mc.level) continue;
+				if (base.level != mc.level || base.status == BaseDetector.Status.DISMISSED) continue;
+				boolean suspect = base.status == BaseDetector.Status.SUSPECT;
 				double dist = Math.sqrt(base.center.distToCenterSqr(eye.x, eye.y, eye.z));
-				if (cfg.baseBlockBoxes) {
-					for (BlockPos p : base.containers) drawBox(g, new AABB(p), CONTAINER_COLOR, null, false);
-				}
-				drawBox(g, base.bounds, BASE_COLOR,
-					String.format("BASE  %d chests  %.0fm", base.chests, dist), cfg.tracers);
+				drawBox(g, base.bounds, suspect ? SUSPECT_COLOR : BASE_COLOR,
+					String.format("%s  score %d  %.0fm", suspect ? "SUSPECT" : "BASE", base.score, dist), cfg.tracers);
 			}
 		}
 
@@ -76,41 +89,28 @@ public final class Esp {
 		int y = 4;
 		g.text(mc.font, "BaseHunter" + (af.active() ? "  [" + af.state() + "]  tps:" + af.teleports : ""), 4, y, 0xFFFFFFFF, true);
 		y += 10;
+		BaseDetector det = BaseDetector.INSTANCE;
+		g.text(mc.font, "Chunks " + det.scannedChunks() + "/" + det.loadedChunks(), 4, y, 0xFFB0B0B0, true);
+		y += 10;
 		int shown = 0;
 		for (BaseDetector.Base b : BaseDetector.INSTANCE.bases) {
+			if (b.status == BaseDetector.Status.DISMISSED) continue;
 			if (shown++ >= 5) break;
-			g.text(mc.font, String.format("Base %d, %d, %d  (%d)", b.center.getX(), b.center.getY(), b.center.getZ(), b.score),
+			g.text(mc.font, String.format("%s %d, %d, %d  (%d)", b.status, b.center.getX(), b.center.getY(), b.center.getZ(), b.score),
 				4, y, 0xFFFF6060, true);
 			y += 10;
 		}
 	}
 
-	private static void setupCamera(Minecraft mc, GuiGraphicsExtractor g, float pt) {
-		Player p = mc.player;
-		eye = p.getEyePosition(pt);
-		float yaw = Mth.rotLerp(pt, p.yRotO, p.getYRot());
-		float pitch = Mth.lerp(pt, p.xRotO, p.getXRot());
-		double yr = Math.toRadians(yaw), pr = Math.toRadians(pitch);
-		double cp = Math.cos(pr);
-		fwd = new Vec3(-Math.sin(yr) * cp, -Math.sin(pr), Math.cos(yr) * cp);
-		right = new Vec3(-Math.cos(yr), 0, -Math.sin(yr));
-		up = right.cross(fwd);
-		sw = g.guiWidth();
-		sh = g.guiHeight();
-		aspect = sw / (double) sh;
-		tanHalfFov = Math.tan(Math.toRadians(mc.options.fov().get()) / 2.0);
-	}
-
-	/** Camera-space coordinates: x right, y up, z forward. */
-	private static double[] toCam(Vec3 w) {
-		Vec3 d = w.subtract(eye);
-		return new double[]{d.dot(right), d.dot(up), d.dot(fwd)};
+	/** Clip-space x and y, plus w (the distance in front of the camera). */
+	private static double[] toClip(Vec3 world) {
+		Vec3 d = world.subtract(eye);
+		Vector4f v = viewProjection.transform(new Vector4f((float) d.x, (float) d.y, (float) d.z, 1));
+		return new double[]{v.x, v.y, v.w};
 	}
 
 	private static double[] toScreen(double[] c) {
-		double nx = c[0] / (c[2] * tanHalfFov * aspect);
-		double ny = c[1] / (c[2] * tanHalfFov);
-		return new double[]{(nx * 0.5 + 0.5) * sw, (0.5 - ny * 0.5) * sh};
+		return new double[]{(c[0] / c[2] * 0.5 + 0.5) * sw, (0.5 - c[1] / c[2] * 0.5) * sh};
 	}
 
 	private static final int[][] EDGES = {
@@ -122,7 +122,7 @@ public final class Esp {
 		double[][] corners = new double[8][];
 		for (int i = 0; i < 8; i++) {
 			Vec3 w = new Vec3((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
-			corners[i] = toCam(w);
+			corners[i] = toClip(w);
 		}
 
 		double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;

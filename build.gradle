@@ -6,6 +6,17 @@ base {
 	archivesName = 'basehunter'
 }
 
+// ./gradlew runClientGameTest builds a fake base in a real client and checks the whole search loop.
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "basehunter-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"

@@ -1,0 +1,11 @@
+{
+	"schemaVersion": 1,
+	"id": "basehunter-test",
+	"version": "1.0.0",
+	"name": "BaseHunter tests",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.basehunter.test.FakeRtp"],
+		"fabric-client-gametest": ["dev.basehunter.test.BaseHunterTest"]
+	}
+}

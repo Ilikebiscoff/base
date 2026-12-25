@@ -140,19 +140,19 @@ public final class Updater {
 		if (s == Status.READY) {
 			mc.player.sendSystemMessage(Component.literal("[BaseHunter] Update downloaded - restart the game to apply it."));
 		} else if (s == Status.AVAILABLE) {
-			mc.player.sendSystemMessage(Component.literal("[BaseHunter] New version available - open the menu (Right Shift) and press Update."));
+			mc.player.sendSystemMessage(Component.literal("[BaseHunter] New version available - open the menu (Right Shift) and press Install update."));
 		}
 	}
 
 	public static Component statusLabel() {
 		return Component.literal(switch (status.get()) {
-			case IDLE -> "Check for updates";
+			case IDLE -> "Check updates";
 			case CHECKING -> "Checking...";
-			case UP_TO_DATE -> "Up to date (click to recheck)";
-			case AVAILABLE -> "Update available - click";
+			case UP_TO_DATE -> "Up to date";
+			case AVAILABLE -> "Install update";
 			case DOWNLOADING -> "Downloading...";
-			case READY -> "Update ready - restart game";
-			case FAILED -> "Update check failed - retry";
+			case READY -> "Restart to update";
+			case FAILED -> "Update failed";
 		});
 	}
 

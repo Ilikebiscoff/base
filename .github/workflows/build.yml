@@ -33,3 +33,12 @@ jobs:
           name: Latest build
           body: ${{ github.sha }}
           files: build/libs/basehunter-1.0.0.jar
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: chmod +x gradlew && xvfb-run -a ./gradlew runClientGameTest --no-daemon

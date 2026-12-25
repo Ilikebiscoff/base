@@ -25,11 +25,10 @@ public final class Alerts {
 		if (cfg.alertSound) soundClock = 0;
 		if (mc.player != null) {
 			mc.player.sendSystemMessage(Component.literal(String.format(
-				"[BaseHunter] Possible base at %d, %d, %d  (%d containers, score %d)",
-				base.center.getX(), base.center.getY(), base.center.getZ(), base.chests, base.score
+				"[BaseHunter] Base at %d, %d, %d  (score %d: %s)",
+				base.center.getX(), base.center.getY(), base.center.getZ(), base.score, base.reasonText()
 			)).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
 		}
-		if (cfg.stopOnFind) AutoFinder.INSTANCE.stop("Base found");
 	}
 
 	/** Plays the alert without needing a real base (used by the GUI test button). */
