@@ -20,6 +20,7 @@ public class BaseHunterClient implements ClientModInitializer {
 
 	private static KeyMapping openGui;
 	private static KeyMapping toggleAuto;
+	private static KeyMapping dumpMenu;
 
 	@Override
 	public void onInitializeClient() {
@@ -32,6 +33,9 @@ public class BaseHunterClient implements ClientModInitializer {
 			new KeyMapping("key.basehunter.gui", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
 		toggleAuto = KeyMappingHelper.registerKeyMapping(
 			new KeyMapping("key.basehunter.auto", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_CONTROL, category));
+
+		dumpMenu = KeyMappingHelper.registerKeyMapping(
+			new KeyMapping("key.basehunter.dump", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_END, category));
 
 		ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> BaseDetector.INSTANCE.onChunkLoad(chunk));
 		ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> BaseDetector.INSTANCE.onChunkUnload(chunk));
@@ -49,6 +53,7 @@ public class BaseHunterClient implements ClientModInitializer {
 		while (toggleAuto.consumeClick()) {
 			if (mc.player != null) AutoFinder.INSTANCE.toggle();
 		}
+		while (dumpMenu.consumeClick()) AutoFinder.dumpMenu(mc);
 		Updater.tick(mc);
 		BaseDetector.INSTANCE.tick(mc);
 		AutoFinder.INSTANCE.tick(mc);

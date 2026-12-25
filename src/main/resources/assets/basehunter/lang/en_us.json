@@ -1,5 +1,6 @@
 {
 	"key.category.basehunter.main": "BaseHunter",
 	"key.basehunter.gui": "Open BaseHunter menu",
-	"key.basehunter.auto": "Toggle auto base search"
+	"key.basehunter.auto": "Toggle auto base search",
+	"key.basehunter.dump": "Dump open menu item names"
 }

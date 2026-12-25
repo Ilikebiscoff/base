@@ -18,15 +18,15 @@ import java.util.Locale;
 public class AutoFinder {
 	public static final AutoFinder INSTANCE = new AutoFinder();
 
-	public enum State { OFF, SCAN, SEND_RTP, MENU_1, MENU_2, WAIT_TELEPORT }
+	public enum State { OFF, SCAN, SEND_RTP, MENU, WAIT_TELEPORT }
 
-	private static final int MENU_TIMEOUT = 120;     // 6s per menu step before retrying /rtp
 	private static final int TELEPORT_TIMEOUT = 20 * 40;
 	private static final int CLICK_COOLDOWN = 6;
 
 	private State state = State.OFF;
 	private int timer;
 	private int sinceClick;
+	private int step;
 	private Vec3 origin = Vec3.ZERO;
 	private Object originLevel;
 	public int teleports;
@@ -78,17 +78,17 @@ public class AutoFinder {
 			case SEND_RTP -> {
 				origin = mc.player.position();
 				originLevel = mc.level;
+				step = 0;
 				mc.player.connection.sendCommand(cfg.rtpCommand);
-				state = State.MENU_1;
+				state = cfg.rtpClicks.isEmpty() ? State.WAIT_TELEPORT : State.MENU;
 				timer = 0;
 			}
-			case MENU_1 -> {
-				if (timer > MENU_TIMEOUT) { state = State.SEND_RTP; timer = 0; return; }
-				if (clickByName(mc, cfg.firstClick)) { state = State.MENU_2; timer = 0; }
-			}
-			case MENU_2 -> {
-				if (timer > MENU_TIMEOUT) { state = State.SEND_RTP; timer = 0; return; }
-				if (clickByName(mc, cfg.secondClick)) { state = State.WAIT_TELEPORT; timer = 0; }
+			case MENU -> {
+				if (timer > cfg.rtpRetrySeconds * 20) { state = State.SEND_RTP; timer = 0; return; }
+				if (clickByName(mc, cfg.rtpClicks.get(step))) {
+					timer = 0;
+					if (++step >= cfg.rtpClicks.size()) state = State.WAIT_TELEPORT;
+				}
 			}
 			case WAIT_TELEPORT -> {
 				boolean moved = mc.level != originLevel || mc.player.position().distanceToSqr(origin) > 64 * 64;
@@ -122,5 +122,21 @@ public class AutoFinder {
 			}
 		}
 		return false;
+	}
+
+	/** Prints every named item in the open container to chat, so you can fill in rtpClicks for a new server. */
+	public static void dumpMenu(Minecraft mc) {
+		if (mc.player == null || !(mc.screen instanceof AbstractContainerScreen<?>)) {
+			if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[BaseHunter] Open a menu first, then press the dump key."));
+			return;
+		}
+		mc.player.sendSystemMessage(Component.literal("[BaseHunter] Menu: " + mc.screen.getTitle().getString()));
+		for (Slot slot : mc.player.containerMenu.slots) {
+			ItemStack stack = slot.getItem();
+			if (stack.isEmpty()) continue;
+			String line = "slot " + slot.index + ": " + stack.getHoverName().getString();
+			mc.player.sendSystemMessage(Component.literal(line));
+			BaseHunterClient.LOGGER.info(line);
+		}
 	}
 }

@@ -37,8 +37,10 @@ public class Config {
 	// Auto search (/rtp loop)
 	public int scanSeconds = 12;       // how long to scan after each teleport
 	public String rtpCommand = "rtp";  // command without the slash
-	public String firstClick = "Overworld";
-	public String secondClick = "NA East";
+	// Menu items to click, in order, after the command. Matches any slot whose item name contains the text
+	// (case-insensitive). Leave empty if the server teleports without a menu. Use the "dump menu" key to see names.
+	public java.util.List<String> rtpClicks = new java.util.ArrayList<>(java.util.List.of("Overworld", "NA East"));
+	public int rtpRetrySeconds = 8;    // how long to wait for a menu / cooldown before sending the command again
 
 	public static void load() {
 		try {
