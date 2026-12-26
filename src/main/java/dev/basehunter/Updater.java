@@ -40,6 +40,12 @@ public final class Updater {
 		return status.get();
 	}
 
+	/** Short name of the running build, for the learning log. */
+	public static String version() {
+		String c = localCommit();
+		return c.length() > 7 ? c.substring(0, 7) : c;
+	}
+
 	private static String localCommit() {
 		try {
 			return FabricLoader.getInstance().getModContainer(BaseHunterClient.MOD_ID).orElseThrow()

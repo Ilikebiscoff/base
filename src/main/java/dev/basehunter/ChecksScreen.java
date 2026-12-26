@@ -26,7 +26,7 @@ public class ChecksScreen extends ConfigScreen {
 	}
 
 	private static String label(Check c) {
-		return (c.enabled() ? "§a" : "§8") + c.label + " " + c.points;
+		return (c.enabled() ? "§a" : "§8") + c.label + " " + c.points();
 	}
 
 	@Override

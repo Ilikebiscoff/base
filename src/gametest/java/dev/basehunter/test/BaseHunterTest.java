@@ -23,6 +23,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.lwjgl.glfw.GLFW;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 public class BaseHunterTest implements FabricClientGameTest {
@@ -360,6 +363,8 @@ public class BaseHunterTest implements FabricClientGameTest {
 		cfg.confirmScore = 10;
 		cfg.scanSeconds = 2;
 		cfg.freecamSeconds = 4;
+		cfg.rtpRetrySeconds = 2;
+		cfg.rtpClicks = new ArrayList<>(List.of("Overworld", "EU West")); // not in the menu
 		Properties props = new Properties();
 		props.setProperty("server-port", Objects.requireNonNullElse(System.getenv("BASEHUNTER_PORT"), "25565"));
 		props.setProperty("level-type", "minecraft:flat");
@@ -412,6 +417,44 @@ public class BaseHunterTest implements FabricClientGameTest {
 				}
 			});
 			System.out.println("[loop] rejoin ok");
+			testLearning(context, world);
+		}
+	}
+
+	/** Two answers against a check cost it a point, survive a restart, and can be taken back. */
+	private void testLearning(ClientGameTestContext context, TestDedicatedServerContext world) {
+		int x = FakeRtp.TARGET;
+		expectAdjustment(context, 0, "one answer");
+		context.runOnClient(mc -> BaseDetector.INSTANCE.answerHere(mc.level, new BlockPos(x + 14, -60, 12), false));
+		expectAdjustment(context, 0, "the same spot twice");
+		// Six chests that were never flagged because the search is off by then.
+		BlockPos second = new BlockPos(x - 50, -60, 0);
+		world.runCommand("fill " + (x - 52) + " -60 0 " + (x - 47) + " -60 0 chest");
+		context.waitTicks(20);
+		context.runOnClient(mc -> BaseDetector.INSTANCE.rescanAround(second, 1));
+		context.waitTicks(3);
+		context.waitFor(mc -> BaseDetector.INSTANCE.idle());
+		context.runOnClient(mc -> BaseDetector.INSTANCE.answerHere(mc.level, second, false));
+		expectAdjustment(context, -1, "two false alarms");
+		context.runOnClient(mc -> Learning.load());
+		expectAdjustment(context, -1, "reloading the log");
+		System.out.println("[loop] improve.md\n" + improvements());
+		context.runOnClient(mc -> BaseDetector.INSTANCE.answerHere(mc.level, second, true));
+		expectAdjustment(context, 0, "a corrected answer");
+		System.out.println("[loop] learning ok");
+	}
+
+	private static void expectAdjustment(ClientGameTestContext context, int want, String after) {
+		int got = context.computeOnClient(mc -> Learning.adjustment(Check.CHEST_CLUSTER));
+		if (got != want) throw new AssertionError("after " + after + ": adjustment " + got + ", expected " + want + "\n" + improvements());
+	}
+
+	private static String improvements() {
+		try {
+			Path p = Learning.folder().resolve("improve.md");
+			return Files.exists(p) ? Files.readString(p) : "";
+		} catch (IOException e) {
+			throw new AssertionError(e);
 		}
 	}
 
@@ -420,6 +463,9 @@ public class BaseHunterTest implements FabricClientGameTest {
 		context.waitTicks(40);
 		if (!context.computeOnClient(mc -> Freecam.active() && mc.getCameraEntity() != mc.player)) throw new AssertionError("no freecam");
 		context.takeScreenshot("freecam-suspect");
+		// The wrong menu item has to end up on the improvement list, with what the menu really has.
+		context.waitFor(mc -> improvements().contains("\"EU West\" is not in the menu \"RTP\", which has [NA East]"), 600);
+		context.runOnClient(mc -> Config.INSTANCE.rtpClicks.set(1, "NA East"));
 		waitState(context, AutoFinder.State.WAIT_TELEPORT);
 		if (context.computeOnClient(mc -> Freecam.active() || mc.getCameraEntity() != mc.player)) throw new AssertionError("freecam still on");
 		waitState(context, AutoFinder.State.INVESTIGATE);
@@ -431,6 +477,17 @@ public class BaseHunterTest implements FabricClientGameTest {
 		context.waitTicks(2);
 		if (context.computeOnClient(mc -> mc.level != null)) throw new AssertionError("still in the world");
 		context.takeScreenshot("found");
+		String report = improvements();
+		if (report.contains("EU West")) throw new AssertionError("solved /rtp problem still listed");
+		if (!report.contains("Called a base")) throw new AssertionError("find not waiting for an answer:\n" + report);
+		context.clickScreenButton("False alarm");
+		report = improvements();
+		if (!report.contains("**False alarm**") || report.contains("Called a base")) throw new AssertionError("answer not used:\n" + report);
+		try (var files = Files.list(Learning.folder().resolve("screenshots"))) {
+			if (files.count() < 3) throw new AssertionError("screenshots missing");
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
 	}
 
 	private static void waitState(ClientGameTestContext context, AutoFinder.State state) {

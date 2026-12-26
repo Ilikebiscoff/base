@@ -37,6 +37,19 @@ only happens where a chunk has been loaded for a long time.
 Pink: unnatural blocks. Red: redstone. White: armour stands. Yellow: underground light. Orange: chests in a suspected
 base. The nearest `maxEspBlocks` (400) are drawn.
 
+## Learning
+Everything the search does on a real server is written to `config/basehunter-learning/`, only on this computer:
+- `improve.md` - what to work on: stuck `/rtp` menus (with the item names they really have), missed bases, false alarms,
+  finds nobody has judged yet, and how each check is doing
+- `log.jsonl` - the raw data; the learned points come from it, so deleting it forgets everything
+- `screenshots/` - the last 100 spots and `/rtp` problems (they show whatever was on screen, chat included)
+
+Answer with *Real base* / *False alarm* on the logout screen, or *Real base here* / *Not a base here* in the menu, also
+for a base it missed. Two answers against a check take a point off it, two for it add one (at most +2).
+
+A round of improving: play, read `improve.md` with its screenshots, change `Check.java`, `Tag.java` or the config, run
+the tests, push. Installed copies update themselves.
+
 ## Config
 `config/basehunter.json`, reloaded when the menu opens. For a server's teleport menu set `rtpCommand` and `rtpClicks`
 (item names to click, in order; empty if there is no menu).

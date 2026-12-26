@@ -33,6 +33,7 @@ public class BaseHunterClient implements ClientModInitializer {
 		Config.load();
 		Finds.load();
 		Tag.init();
+		Learning.load();
 		Updater.checkAsync(false);
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));

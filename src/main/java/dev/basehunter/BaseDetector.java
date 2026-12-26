@@ -57,6 +57,9 @@ public class BaseDetector {
 		public int score;
 		public List<Check> reasons = new ArrayList<>();
 		public List<BlockPos> containers = new ArrayList<>();
+		public Check.Counts counts;
+		public final String server = Learning.server();
+		public String screenshot;
 
 		Base(ClientLevel level) {
 			this.level = level;
@@ -75,6 +78,7 @@ public class BaseDetector {
 			score = o.score;
 			reasons = o.reasons;
 			containers = o.containers;
+			counts = o.counts;
 		}
 	}
 
@@ -409,9 +413,10 @@ public class BaseDetector {
 		for (Check c : Check.values()) {
 			if (c.passes(counts)) {
 				b.reasons.add(c);
-				b.score += c.points;
+				b.score += c.points();
 			}
 		}
+		b.counts = counts;
 		b.chests = counts.containers();
 		b.bounds = box.inflate(0.5);
 		b.center = BlockPos.containing(b.bounds.getCenter());
@@ -442,6 +447,7 @@ public class BaseDetector {
 	public void confirm(Base b) {
 		b.status = Status.CONFIRMED;
 		Finds.save(b);
+		Learning.spot(b, true);
 		Alerts.baseFound(b);
 	}
 
@@ -466,6 +472,24 @@ public class BaseDetector {
 			if (j.score > best.score) best = j;
 		}
 		b.copyFrom(best);
+	}
+
+	/** Stores the player's answer about where they stand: the flagged spot nearby, or else the place itself. */
+	public Base answerHere(ClientLevel level, BlockPos pos, boolean real) {
+		Base near = null;
+		for (Base b : bases) {
+			if (b.level != level || b.center.distSqr(pos) > 48 * 48) continue;
+			if (near == null || b.center.distSqr(pos) < near.center.distSqr(pos)) near = b;
+		}
+		boolean flagged = near != null;
+		if (!flagged) {
+			near = new Base(level);
+			near.center = pos;
+			recheck(near);
+			near.screenshot = Learning.screenshot("missed");
+		}
+		Learning.answer(near, real, flagged);
+		return near;
 	}
 
 	public void clearBases() {

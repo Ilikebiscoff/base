@@ -53,6 +53,11 @@ public enum Check {
 		this.test = test;
 	}
 
+	/** Points including what {@link Learning} changed. */
+	public int points() {
+		return points + Learning.adjustment(this);
+	}
+
 	public boolean enabled() {
 		return !Config.INSTANCE.disabledChecks.contains(name());
 	}

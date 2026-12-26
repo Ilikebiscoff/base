@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -64,7 +65,21 @@ public class ConfigScreen extends Screen {
 			Updater.onButton();
 			b.setMessage(Updater.statusLabel());
 		});
+		action("Real base here", b -> answer(b, true));
+		action("Not a base here", b -> answer(b, false));
+		action("Learning log...", b -> {
+			Learning.folder().toFile().mkdirs();
+			Util.getPlatform().openPath(Learning.folder());
+		});
 		action("Done", b -> onClose());
+	}
+
+	private static void answer(Button button, boolean real) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || mc.player == null) return;
+		BaseDetector.INSTANCE.answerHere(mc.level, mc.player.blockPosition(), real);
+		button.setMessage(Component.literal("Saved"));
+		button.active = false;
 	}
 
 	private static long enabledChecks() {
@@ -76,7 +91,7 @@ public class ConfigScreen extends Screen {
 	}
 
 	protected int top() {
-		return Math.max(24, this.height / 2 - 90);
+		return Math.max(24, this.height / 2 - 100);
 	}
 
 	protected void resetLayout() {

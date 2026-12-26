@@ -11,6 +11,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -97,6 +99,7 @@ public class AutoFinder {
 			case INVESTIGATE -> {
 				int length = cfg.freecam ? cfg.freecamSeconds * 20 : 40;
 				if (timer == length / 2) BaseDetector.INSTANCE.rescanAround(suspect.center, 2);
+				if (timer == length * 3 / 4) suspect.screenshot = Learning.screenshot("spot");
 				if (timer >= length) finishInvestigation(mc, cfg);
 			}
 			case LOGOUT -> {
@@ -111,7 +114,7 @@ public class AutoFinder {
 				timer = 0;
 			}
 			case MENU -> {
-				if (timer > cfg.rtpRetrySeconds * 20) { state = State.SEND_RTP; timer = 0; return; }
+				if (timer > cfg.rtpRetrySeconds * 20) { Learning.rtpProblem(menuProblem(mc, cfg.rtpClicks.get(step))); state = State.SEND_RTP; timer = 0; return; }
 				if (clickByName(mc, cfg.rtpClicks.get(step))) {
 					timer = 0;
 					if (++step >= cfg.rtpClicks.size()) state = State.WAIT_TELEPORT;
@@ -122,9 +125,11 @@ public class AutoFinder {
 				if (moved) {
 					if (mc.screen instanceof AbstractContainerScreen<?>) mc.player.closeContainer();
 					teleports++;
+					Learning.teleported();
 					state = State.SCAN;
 					timer = 0;
 				} else if (timer > TELEPORT_TIMEOUT) {
+					Learning.rtpProblem("no teleport after /" + cfg.rtpCommand + " and clicking " + cfg.rtpClicks);
 					state = State.SEND_RTP;
 					timer = 0;
 				}
@@ -148,6 +153,7 @@ public class AutoFinder {
 		timer = 0;
 		if (b.score < cfg.confirmScore) {
 			b.status = BaseDetector.Status.DISMISSED;
+			Learning.spot(b, false);
 			state = State.SCAN;
 			say("Not a base (score " + b.score + ")");
 			return;
@@ -163,10 +169,18 @@ public class AutoFinder {
 		state = State.OFF;
 		suspect = null;
 		String where = b.center.getX() + ", " + b.center.getY() + ", " + b.center.getZ();
-		int score = b.score;
-		String reasons = b.reasonText();
 		mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
-		mc.setScreen(new FoundScreen(where, score, reasons));
+		mc.setScreen(new FoundScreen(b, where));
+	}
+
+	private static String menuProblem(Minecraft mc, String wanted) {
+		if (!(mc.screen instanceof AbstractContainerScreen<?>)) return "no menu opened while waiting for \"" + wanted + "\"";
+		List<String> names = new ArrayList<>();
+		for (Slot slot : mc.player.containerMenu.slots) {
+			if (!(slot.container instanceof Inventory) && slot.hasItem()) names.add(slot.getItem().getHoverName().getString());
+		}
+		return "\"" + wanted + "\" is not in the menu \"" + mc.screen.getTitle().getString() + "\", which has " + names
+			+ ". Set rtpClicks to match";
 	}
 
 	/** Clicks the first slot whose item name contains {@code name} in the open container. Returns true if clicked. */
